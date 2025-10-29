@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SEC Filing Intel — AI Filing Analyzer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { darkMode: 'class' }</script>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen font-sans">
+
+  <!-- Header -->
+  <header class="border-b border-gray-800 bg-gray-900/80 backdrop-blur sticky top-0 z-10">
+    <div class="max-w-5xl mx-auto px-6 py-4 flex items-center gap-3">
+      <div class="w-8 h-8 rounded-lg bg-sky-600 flex items-center justify-center">
+        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="font-bold text-white text-lg leading-none">SEC Filing Intel</h1>
+        <p class="text-xs text-gray-400">AI-Powered SEC Filing Analyzer</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-6 py-10">
+
+    <div class="mb-10 text-center">
+      <h2 class="text-3xl font-bold text-white mb-3">Decode SEC Filings Instantly</h2>
+      <p class="text-gray-400 max-w-xl mx-auto">Paste any 10-K, 10-Q, or 8-K filing and get an instant structured analysis with risk flags, financial highlights, and analyst notes.</p>
+    </div>
+
+    <!-- Input Section -->
+    <div class="bg-gray-900 border border-gray-800 rounded-2xl p-6 mb-8">
+      <div class="flex gap-4 mb-4">
+        <div class="flex-1">
+          <label class="block text-sm font-medium text-gray-300 mb-2">Filing Type</label>
+          <select id="filingType" class="w-full bg-gray-950 border border-gray-700 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:ring-2 focus:ring-sky-500">
+            <option value="auto">Auto-Detect</option>
+            <option value="10-K">10-K (Annual Report)</option>
+            <option value="10-Q">10-Q (Quarterly Report)</option>
+            <option value="8-K">8-K (Current Report)</option>
+          </select>
+        </div>
+        <div class="flex items-end">
+          <span id="detectedBadge" class="hidden px-3 py-2.5 text-xs bg-sky-900/50 border border-sky-700 text-sky-300 rounded-xl font-medium"></span>
+        </div>
+      </div>
+
+      <label class="block text-sm font-medium text-gray-300 mb-2">Filing Text</label>
+      <textarea
+        id="filingText"
+        rows="14"
+        placeholder="Paste your SEC filing text here (10-K, 10-Q, or 8-K)...&#10;&#10;The system will auto-detect the filing type, extract key financials, identify risk factors, flag red flags, and provide analyst notes."
+        class="w-full bg-gray-950 border border-gray-700 rounded-xl px-4 py-3 text-gray-100 placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent resize-y text-sm font-mono"
+      ></textarea>
+      <div class="flex items-center justify-between mt-4">
+        <span id="charCount" class="text-xs text-gray-500">0 characters</span>
+        <button id="parseBtn" onclick="parseFiling()"
+          class="px-6 py-2.5 bg-sky-600 hover:bg-sky-500 text-white font-semibold rounded-xl transition-all duration-150 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+          </svg>
+          Analyze Filing
+        </button>
+      </div>
+    </div>
+
+    <!-- Loading -->
+    <div id="loadingState" class="hidden text-center py-16">
+      <div class="inline-flex items-center gap-3 text-sky-400">
+        <svg class="animate-spin w-6 h-6" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+        </svg>
+        <span class="text-lg font-medium">Analyzing filing...</span>
+      </div>
+      <p class="text-gray-500 text-sm mt-2">Claude is reading the filing and extracting intelligence</p>
+    </div>
+
+    <!-- Error -->
+    <div id="errorState" class="hidden bg-red-950/50 border border-red-800 rounded-2xl p-6 mb-8">
+      <p class="text-red-400 font-medium mb-1">Analysis Failed</p>
+      <p id="errorMsg" class="text-red-300 text-sm"></p>
+    </div>
+
+    <!-- Results -->
+    <div id="results" class="hidden space-y-6">
+
+      <!-- Header Bar -->
+      <div class="flex items-center gap-4 flex-wrap">
+        <span id="filingTypeBadge" class="px-3 py-1 bg-sky-900/50 border border-sky-700 text-sky-300 rounded-lg text-sm font-bold"></span>
+        <span id="sentimentBadge" class="px-3 py-1 rounded-lg text-sm font-medium border"></span>
+      </div>
+
+      <!-- Executive Summary -->
+      <div class="bg-gray-900 border border-gray-800 rounded-2xl p-6">
+        <div class="flex items-center gap-2 mb-4">
+          <div class="w-7 h-7 rounded-lg bg-sky-900/50 border border-sky-700 flex items-center justify-center">
+            <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <h3 class="font-semibold text-white">Executive Summary</h3>
+        </div>
+        <p id="summaryText" class="text-gray-300 text-sm leading-relaxed"></p>
+      </div>
+
+      <!-- 2-col: Key Risks + Red Flags -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+        <!-- Key Risks -->
+        <div class="bg-gray-900 border border-gray-800 rounded-2xl p-6">
+          <div class="flex items-center gap-2 mb-4">
+            <div class="w-7 h-7 rounded-lg bg-orange-900/50 border border-orange-700 flex items-center justify-center">
+              <svg class="w-4 h-4 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+            </div>
+            <h3 class="font-semibold text-white text-sm">Key Risks</h3>
+          </div>
+          <div id="riskList" class="space-y-3"></div>
+          <p id="noRisks" class="hidden text-gray-500 text-sm italic">No significant risks identified.</p>
+        </div>
+
+        <!-- Red Flags -->
+        <div class="bg-gray-900 border border-gray-800 rounded-2xl p-6">
+          <div class="flex items-center gap-2 mb-4">
+            <div class="w-7 h-7 rounded-lg bg-red-900/50 border border-red-700 flex items-center justify-center">
+              <svg class="w-4 h-4 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9" />
+              </svg>
+            </div>
+            <h3 class="font-semibold text-white text-sm">Red Flags</h3>
+          </div>
+          <div id="flagList" class="space-y-3"></div>
+          <p id="noFlags" class="hidden text-gray-500 text-sm italic">No red flags detected.</p>
+        </div>
+      </div>
+
+      <!-- Financial Highlights -->
+      <div class="bg-gray-900 border border-gray-800 rounded-2xl p-6">
+        <div class="flex items-center gap-2 mb-4">
+          <div class="w-7 h-7 rounded-lg bg-green-900/50 border border-green-700 flex items-center justify-center">
+            <svg class="w-4 h-4 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+            </svg>
+          </div>
+          <h3 class="font-semibold text-white">Financial Highlights</h3>
+        </div>
+        <div id="financialGrid" class="grid grid-cols-2 md:grid-cols-3 gap-3"></div>
+        <p id="noFinancials" class="hidden text-gray-500 text-sm italic">No financial data extracted.</p>
+      </div>
+
+      <!-- Analyst Notes -->
+      <div class="bg-gray-900 border border-gray-800 rounded-2xl p-6">
+        <div class="flex items-center gap-2 mb-4">
+          <div class="w-7 h-7 rounded-lg bg-purple-900/50 border border-purple-700 flex items-center justify-center">
+            <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+            </svg>
+          </div>
+          <h3 class="font-semibold text-white">Analyst Notes</h3>
+        </div>
+        <ul id="notesList" class="space-y-2"></ul>
+        <p id="noNotes" class="hidden text-gray-500 text-sm italic">No analyst notes.</p>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    const textarea = document.getElementById('filingText');
+    const charCount = document.getElementById('charCount');
+    textarea.addEventListener('input', () => {
+      charCount.textContent = `${textarea.value.length.toLocaleString()} characters`;
+    });
+
+    function showElement(id) { document.getElementById(id).classList.remove('hidden'); }
+    function hideElement(id) { document.getElementById(id).classList.add('hidden'); }
+    function escapeHtml(t) { const d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+
+    const SEVERITY_STYLES = {
+      low: 'bg-blue-900/40 border-blue-800 text-blue-300',
+      medium: 'bg-yellow-900/40 border-yellow-800 text-yellow-300',
+      high: 'bg-orange-900/40 border-orange-800 text-orange-300',
+      critical: 'bg-red-900/40 border-red-800 text-red-300',
+      caution: 'bg-yellow-900/40 border-yellow-800 text-yellow-300',
+      warning: 'bg-orange-900/40 border-orange-800 text-orange-300',
+    };
+
+    const SENTIMENT_STYLES = {
+      positive: 'bg-green-900/40 border-green-700 text-green-300',
+      neutral: 'bg-gray-800 border-gray-700 text-gray-300',
+      cautious: 'bg-yellow-900/40 border-yellow-700 text-yellow-300',
+      negative: 'bg-red-900/40 border-red-700 text-red-300',
+    };
+
+    async function parseFiling() {
+      const text = textarea.value.trim();
+      const filingType = document.getElementById('filingType').value;
+      if (!text) { alert('Please paste a filing first.'); return; }
+
+      const btn = document.getElementById('parseBtn');
+      btn.disabled = true;
+      hideElement('results');
+      hideElement('errorState');
+      showElement('loadingState');
+
+      try {
+        const res = await fetch('/api/parse', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ filing_text: text, filing_type: filingType })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Analysis failed');
+
+        hideElement('loadingState');
+
+        // Filing type + sentiment badges
+        document.getElementById('filingTypeBadge').textContent = data.filing_type;
+        const sentBadge = document.getElementById('sentimentBadge');
+        const sentStyle = SENTIMENT_STYLES[data.overall_sentiment] || SENTIMENT_STYLES.neutral;
+        sentBadge.className = `px-3 py-1 rounded-lg text-sm font-medium border ${sentStyle}`;
+        sentBadge.textContent = `Overall: ${data.overall_sentiment.charAt(0).toUpperCase() + data.overall_sentiment.slice(1)}`;
+
+        // Summary
+        document.getElementById('summaryText').textContent = data.executive_summary;
+
+        // Key Risks
+        const riskList = document.getElementById('riskList');
+        riskList.innerHTML = '';
+        if (data.key_risks.length === 0) { showElement('noRisks'); } else {
+          hideElement('noRisks');
+          data.key_risks.forEach(r => {
+            const sev = SEVERITY_STYLES[r.severity] || SEVERITY_STYLES.medium;
+            const div = document.createElement('div');
+            div.className = `border rounded-xl p-3 ${sev}`;
+            div.innerHTML = `<div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-bold">${escapeHtml(r.risk)}</span>
+              <span class="text-xs opacity-70 capitalize">${r.severity}</span>
+            </div>
+            <p class="text-xs opacity-80 leading-relaxed">${escapeHtml(r.description)}</p>`;
+            riskList.appendChild(div);
+          });
+        }
+
+        // Red Flags
+        const flagList = document.getElementById('flagList');
+        flagList.innerHTML = '';
+        if (data.red_flags.length === 0) { showElement('noFlags'); } else {
+          hideElement('noFlags');
+          data.red_flags.forEach(f => {
+            const sev = SEVERITY_STYLES[f.severity] || SEVERITY_STYLES.caution;
+            const div = document.createElement('div');
+            div.className = `border rounded-xl p-3 ${sev}`;
+            div.innerHTML = `<div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-bold">🚩 ${escapeHtml(f.flag)}</span>
+              <span class="text-xs opacity-70 capitalize">${f.severity}</span>
+            </div>
+            <p class="text-xs opacity-80 leading-relaxed">${escapeHtml(f.description)}</p>`;
+            flagList.appendChild(div);
+          });
+        }
+
+        // Financial Highlights
+        const finGrid = document.getElementById('financialGrid');
+        finGrid.innerHTML = '';
+        if (data.financial_highlights.length === 0) { showElement('noFinancials'); } else {
+          hideElement('noFinancials');
+          data.financial_highlights.forEach(f => {
+            const isPos = f.change && f.change.startsWith('+');
+            const isNeg = f.change && f.change.startsWith('-');
+            const changeColor = isPos ? 'text-green-400' : isNeg ? 'text-red-400' : 'text-gray-400';
+            const div = document.createElement('div');
+            div.className = 'bg-gray-950 border border-gray-800 rounded-xl p-3';
+            div.innerHTML = `<p class="text-xs text-gray-500 mb-1">${escapeHtml(f.metric)}</p>
+              <p class="text-lg font-bold text-white leading-none mb-1">${escapeHtml(f.value)}</p>
+              ${f.change && f.change !== 'N/A' ? `<p class="text-xs ${changeColor} font-medium">${escapeHtml(f.change)}</p>` : ''}
+              <p class="text-xs text-gray-500 mt-1">${escapeHtml(f.context)}</p>`;
+            finGrid.appendChild(div);
+          });
+        }
+
+        // Analyst Notes
+        const notesList = document.getElementById('notesList');
+        notesList.innerHTML = '';
+        if (data.analyst_notes.length === 0) { showElement('noNotes'); } else {
+          hideElement('noNotes');
+          data.analyst_notes.forEach(n => {
+            const li = document.createElement('li');
+            li.className = 'flex items-start gap-2 text-sm text-gray-300';
+            li.innerHTML = `<span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-purple-400 shrink-0"></span><span>${escapeHtml(n)}</span>`;
+            notesList.appendChild(li);
+          });
+        }
+
+        showElement('results');
+      } catch (err) {
+        hideElement('loadingState');
+        document.getElementById('errorMsg').textContent = err.message;
+        showElement('errorState');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
